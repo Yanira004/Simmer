@@ -29,4 +29,15 @@ public class IngredientController {
     public ResponseEntity<List<Ingredient>> searchIngredients(@RequestParam String name) {
         return ResponseEntity.ok(ingredientRepository.findByNameContainingIgnoreCase(name));
     }
+
+    // GET: /api/ingredients/exclude-allergens?allergenIds=1,2
+    @GetMapping("/exclude-allergens")
+    public ResponseEntity<List<Ingredient>> getIngredientsExcludingAllergens(
+            @RequestParam(required = false) List<Long> allergenIds) {
+        if (allergenIds == null || allergenIds.isEmpty()) {
+            return ResponseEntity.ok(ingredientRepository.findAll());
+        }
+        return ResponseEntity.ok(ingredientRepository.findIngredientsExcludingAllergens(allergenIds));
+    }
+
 }
