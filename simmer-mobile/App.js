@@ -1,63 +1,54 @@
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, FlatList } from 'react-native';
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
+
+import PantryScreen from './screens/PantryScreen';
+import CatalogScreen from './screens/CatalogScreen';
+import { COLORS } from './constants/colors';
+
+const Tab = createBottomTabNavigator();
 
 export default function App() {
-  const [ingredients, setIngredients] = useState([]);
-
-  useEffect(() => {
-    fetch('http://192.168.1.130:8080/api/ingredients')
-      .then(response => response.json())
-      .then(data => setIngredients(data))
-      .catch(error => console.error("Eroare la fetch:", error));
-  }, []);
-
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Ingrediente din Baza de Date:</Text>
-      
-      <FlatList
-        data={ingredients}
-        keyExtractor={(item) => item.id.toString()}
-        renderItem={({ item }) => (
-          <View style={styles.itemBox}>
-            <Text style={styles.itemName}>{item.name}</Text>
-            <Text style={styles.itemCalories}>{item.calories} kcal/100g</Text>
-          </View>
-        )}
-      />
-    </View>
+    <>
+      <StatusBar style="light" />
+      <NavigationContainer>
+        <Tab.Navigator
+          screenOptions={({ route }) => ({
+            tabBarIcon: ({ focused, color, size }) => {
+              const iconName =
+                route.name === 'My Pantry'
+                  ? focused ? 'basket' : 'basket-outline'
+                  //? focused ? 'nutrition' : 'nutrition-outline'
+                  : focused ? 'book' : 'book-outline';
+              return <Ionicons name={iconName} size={size} color={color} />;
+            },
+            tabBarActiveTintColor: COLORS.primary,
+            tabBarInactiveTintColor: COLORS.textSecondary,
+            tabBarStyle: { backgroundColor: COLORS.background },
+            headerStyle: { backgroundColor: COLORS.background },
+            headerTintColor: COLORS.textPrimary,
+            headerStyle: {
+              backgroundColor: COLORS.textPrimary,
+              borderBottomWidth: 1,
+              borderBottomColor: COLORS.border,
+            },
+            headerShadowVisible: false,
+            headerTitleAlign: 'left',
+            headerTitleStyle: {
+              fontSize: 26,
+              fontWeight: '800',
+              color: COLORS.surface,
+              letterSpacing: -0.5,
+            },
+          })}
+        >
+          <Tab.Screen name="My Pantry" component={PantryScreen} />
+          <Tab.Screen name="Catalog" component={CatalogScreen} />
+        </Tab.Navigator>
+      </NavigationContainer>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    padding: 20,
-    paddingTop: 60, 
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    color: '#333',
-  },
-  itemBox: {
-    padding: 15,
-    backgroundColor: '#f8f9fa',
-    marginBottom: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-  },
-  itemName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#212529',
-  },
-  itemCalories: {
-    fontSize: 14,
-    color: '#6c757d',
-    marginTop: 4,
-  }
-});
