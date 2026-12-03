@@ -4,8 +4,8 @@ import {
   View,
   Text,
   TextInput,
+  ScrollView,
   TouchableOpacity,
-  FlatList,
   StyleSheet,
   Alert,
   ActivityIndicator,
@@ -128,7 +128,7 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
         style={styles.overlay}
       >
         <View style={styles.sheet}>
@@ -142,7 +142,10 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
           {loadingData ? (
             <ActivityIndicator size="large" color={COLORS.primary} style={{ marginVertical: 40 }} />
           ) : (
-            <>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
               <Text style={styles.label}>Ingredient</Text>
               <TextInput
                 style={styles.input}
@@ -152,15 +155,16 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
                 onChangeText={setSearchQuery}
               />
 
-              <FlatList
-                data={filteredIngredients}
-                keyExtractor={(item) => item.id.toString()}
+              <ScrollView
                 style={styles.ingredientList}
+                nestedScrollEnabled
                 keyboardShouldPersistTaps="handled"
-                renderItem={({ item }) => {
+              >
+                {filteredIngredients.map((item) => {
                   const isSelected = selectedIngredient?.id === item.id;
                   return (
                     <TouchableOpacity
+                      key={item.id}
                       style={[styles.ingredientRow, isSelected && styles.ingredientRowSelected]}
                       onPress={() => setSelectedIngredient(item)}
                     >
@@ -175,8 +179,8 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
                       <Text style={styles.ingredientCalories}>{item.calories} kcal</Text>
                     </TouchableOpacity>
                   );
-                }}
-              />
+                })}
+              </ScrollView>
 
               <Text style={styles.label}>Quantity</Text>
               <TextInput
@@ -226,7 +230,7 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
                   {submitting ? 'Saving...' : 'Add Ingredient'}
                 </Text>
               </TouchableOpacity>
-            </>
+            </ScrollView>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -279,7 +283,7 @@ const styles = StyleSheet.create({
     maxHeight: 140,
     marginTop: 8,
     backgroundColor: COLORS.white,
-    borderRadius: 12,
+    borderRadius: 1,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
@@ -335,7 +339,7 @@ const styles = StyleSheet.create({
   submitButton: {
     backgroundColor: COLORS.primary,
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 4,
     alignItems: 'center',
     marginTop: 20,
   },

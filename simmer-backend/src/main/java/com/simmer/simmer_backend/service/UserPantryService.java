@@ -99,9 +99,7 @@ public class UserPantryService {
             item.setUnit(unit);
         }
 
-        if (request.getExpirationDate() != null) {
-            item.setExpirationDate(request.getExpirationDate());
-        }
+        item.setExpirationDate(request.getExpirationDate());
 
         UserPantry updated = userPantryRepository.save(item);
         return Optional.of(toResponse(updated));
