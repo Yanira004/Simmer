@@ -6,7 +6,10 @@ import {
   StyleSheet,
   ActivityIndicator,
   RefreshControl,
+  TouchableOpacity,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import AddPantryModal from '../components/AddPantryModal';
 import { useFocusEffect } from '@react-navigation/native';
 import { COLORS } from '../constants/colors';
 import { API_BASE_URL, CURRENT_USER_ID } from '../constants/api';
@@ -15,6 +18,7 @@ export default function PantryScreen() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
 
   const fetchPantry = async () => {
     try {
@@ -89,6 +93,10 @@ export default function PantryScreen() {
           </View>
         }
       />
+      <TouchableOpacity style={styles.fab} onPress={() => setModalVisible(true)}>
+        <Ionicons name="add" size={28} color={COLORS.white} />
+      </TouchableOpacity>
+      <AddPantryModal visible={modalVisible} onClose={() => setModalVisible(false)} onAdded={fetchPantry} />
     </View>
   );
 }
@@ -164,5 +172,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.textSecondary,
     textAlign: 'center',
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 5,
   },
 });
