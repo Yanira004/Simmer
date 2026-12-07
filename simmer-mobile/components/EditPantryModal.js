@@ -14,6 +14,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants/colors';
 import { API_BASE_URL } from '../constants/api';
+import CustomDatePickerModal from './CustomDatePickerModal';
+import {
+  formatDateToDisplay,
+  isoToDisplayDate,
+  validateAndConvertDate,
+  displayDateToDateObj,
+} from '../utils/dateUtils';
 
 export default function EditPantryModal({ visible, item, onClose, onUpdated }) {
   const [units, setUnits] = useState([]);
@@ -22,13 +29,18 @@ export default function EditPantryModal({ visible, item, onClose, onUpdated }) {
   const [quantity, setQuantity] = useState('');
   const [selectedUnitId, setSelectedUnitId] = useState(null);
   const [expirationDate, setExpirationDate] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(false);
+
+  const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (visible && item) {
       setQuantity(String(item.quantity));
       setSelectedUnitId(item.unitId);
-      setExpirationDate(item.expirationDate || '');
+      setExpirationDate(isoToDisplayDate(item.expirationDate));
+      setShowDatePicker(false);
+      setErrors({});
       loadUnits();
     }
   }, [visible, item]);
@@ -46,16 +58,40 @@ export default function EditPantryModal({ visible, item, onClose, onUpdated }) {
     }
   };
 
+  const clearError = (field) => {
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: null }));
+    }
+  };
+
+  const handleDateChange = (event, selectedDate) => {
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
+    if (event.type === 'set' && selectedDate) {
+      setExpirationDate(formatDateToDisplay(selectedDate));
+      clearError('expirationDate');
+    }
+  };
+
   const handleSave = async () => {
-    const parsedQuantity = parseFloat(quantity.replace(',', '.'));
-    if (isNaN(parsedQuantity) || parsedQuantity <= 0) {
-      Alert.alert('Invalid quantity', 'Please enter a valid positive number.');
-      return;
+    const newErrors = {};
+
+    const trimmedQty = quantity.trim();
+    const parsedQuantity = parseFloat(trimmedQty.replace(',', '.'));
+    if (!trimmedQty) {
+      newErrors.quantity = 'Please fill in the quantity.';
+    } else if (isNaN(parsedQuantity) || parsedQuantity <= 0) {
+      newErrors.quantity = 'Please enter a valid positive number.';
     }
 
-    const trimmedDate = expirationDate.trim();
-    if (trimmedDate && !/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)) {
-      Alert.alert('Invalid date', 'Use format YYYY-MM-DD (e.g. 2026-12-31).');
+    const dateResult = validateAndConvertDate(expirationDate);
+    if (!dateResult.valid) {
+      newErrors.expirationDate = dateResult.error;
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
       return;
     }
 
@@ -67,7 +103,7 @@ export default function EditPantryModal({ visible, item, onClose, onUpdated }) {
         body: JSON.stringify({
           quantity: parsedQuantity,
           unitId: selectedUnitId,
-          expirationDate: trimmedDate || null,
+          expirationDate: dateResult.iso,
         }),
       });
 
@@ -90,10 +126,7 @@ export default function EditPantryModal({ visible, item, onClose, onUpdated }) {
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.overlay}
-      >
+      <KeyboardAvoidingView behavior="padding" style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={styles.title}>Edit {item.ingredientName}</Text>
@@ -104,13 +137,17 @@ export default function EditPantryModal({ visible, item, onClose, onUpdated }) {
 
           <Text style={styles.label}>Quantity</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, errors.quantity && styles.inputError]}
             placeholder="e.g. 500"
             placeholderTextColor={COLORS.textSecondary}
             keyboardType="decimal-pad"
             value={quantity}
-            onChangeText={setQuantity}
+            onChangeText={(text) => {
+              setQuantity(text);
+              clearError('quantity');
+            }}
           />
+          {errors.quantity && <Text style={styles.errorText}>{errors.quantity}</Text>}
 
           <Text style={styles.label}>Unit</Text>
           {loadingUnits ? (
@@ -137,12 +174,38 @@ export default function EditPantryModal({ visible, item, onClose, onUpdated }) {
           )}
 
           <Text style={styles.label}>Expiration Date (optional)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={COLORS.textSecondary}
+          <View style={[styles.dateInputRow, errors.expirationDate && styles.inputError]}>
+            <TextInput
+              style={styles.dateTextInput}
+              placeholder="DD/MM/YYYY"
+              placeholderTextColor={COLORS.textSecondary}
+              keyboardType="numbers-and-punctuation"
+              maxLength={10}
+              value={expirationDate}
+              onChangeText={(text) => {
+                setExpirationDate(text);
+                clearError('expirationDate');
+              }}
+            />
+            <TouchableOpacity
+              style={styles.calendarButton}
+              onPress={() => setShowDatePicker(true)}
+            >
+              <Ionicons name="calendar-outline" size={20} color={COLORS.primary} />
+            </TouchableOpacity>
+          </View>
+          {errors.expirationDate && (
+            <Text style={styles.errorText}>{errors.expirationDate}</Text>
+          )}
+
+          <CustomDatePickerModal
+            visible={showDatePicker}
             value={expirationDate}
-            onChangeText={setExpirationDate}
+            onSelect={(formattedDate) => {
+              setExpirationDate(formattedDate);
+              clearError('expirationDate');
+            }}
+            onClose={() => setShowDatePicker(false)}
           />
 
           <TouchableOpacity
@@ -168,8 +231,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: COLORS.background,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
     padding: 20,
   },
   header: {
@@ -186,6 +249,8 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '600',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
     color: COLORS.textSecondary,
     marginTop: 12,
     marginBottom: 6,
@@ -199,6 +264,35 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 15,
     color: COLORS.textPrimary,
+  },
+  inputError: {
+    borderColor: COLORS.danger,
+    backgroundColor: '#FFF5F5',
+  },
+  errorText: {
+    color: COLORS.danger,
+    fontSize: 12,
+    marginTop: 4,
+    fontWeight: '500',
+  },
+  dateInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 4,
+  },
+  dateTextInput: {
+    flex: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: COLORS.textPrimary,
+  },
+  calendarButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   unitContainer: {
     flexDirection: 'row',

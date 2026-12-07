@@ -3,6 +3,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
+import { Pressable } from 'react-native';
 
 import PantryScreen from './screens/PantryScreen';
 import CatalogScreen from './screens/CatalogScreen';
@@ -28,6 +29,9 @@ export default function App() {
             tabBarActiveTintColor: COLORS.primary,
             tabBarInactiveTintColor: COLORS.textSecondary,
             tabBarStyle: { backgroundColor: COLORS.background },
+            tabBarButton: (props) => (
+              <Pressable {...props} android_ripple={null} />
+            ),
             headerStyle: { backgroundColor: COLORS.background },
             headerTintColor: COLORS.textPrimary,
             headerStyle: {

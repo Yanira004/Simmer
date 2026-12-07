@@ -4,8 +4,8 @@ import {
   View,
   Text,
   TextInput,
-  ScrollView,
   TouchableOpacity,
+  ScrollView,
   StyleSheet,
   Alert,
   ActivityIndicator,
@@ -14,7 +14,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants/colors';
+import CustomDatePickerModal from './CustomDatePickerModal';
 import { API_BASE_URL, CURRENT_USER_ID } from '../constants/api';
+import {
+  formatDateToDisplay,
+  validateAndConvertDate,
+  displayDateToDateObj,
+} from '../utils/dateUtils';
 
 export default function AddPantryModal({ visible, onClose, onAdded }) {
   const [ingredients, setIngredients] = useState([]);
@@ -26,6 +32,9 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
   const [quantity, setQuantity] = useState('');
   const [selectedUnit, setSelectedUnit] = useState(null);
   const [expirationDate, setExpirationDate] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(false);
+
+  const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -61,6 +70,8 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
     setSelectedIngredient(null);
     setQuantity('');
     setExpirationDate('');
+    setShowDatePicker(false);
+    setErrors({});
   };
 
   const handleClose = () => {
@@ -68,26 +79,48 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
     onClose();
   };
 
+  const clearError = (field) => {
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: null }));
+    }
+  };
+
+  const handleDateChange = (event, selectedDate) => {
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
+    if (event.type === 'set' && selectedDate) {
+      setExpirationDate(formatDateToDisplay(selectedDate));
+      clearError('expirationDate');
+    }
+  };
+
   const handleSubmit = async () => {
+    const newErrors = {};
+
     if (!selectedIngredient) {
-      Alert.alert('Missing ingredient', 'Please select an ingredient.');
-      return;
+      newErrors.ingredient = 'Please select an ingredient from the list.';
     }
 
-    const parsedQuantity = parseFloat(quantity.replace(',', '.'));
-    if (isNaN(parsedQuantity) || parsedQuantity <= 0) {
-      Alert.alert('Invalid quantity', 'Please enter a valid positive number.');
-      return;
+    const trimmedQty = quantity.trim();
+    const parsedQuantity = parseFloat(trimmedQty.replace(',', '.'));
+    if (!trimmedQty) {
+      newErrors.quantity = 'Please fill in the quantity.';
+    } else if (isNaN(parsedQuantity) || parsedQuantity <= 0) {
+      newErrors.quantity = 'Please enter a valid number.';
     }
 
     if (!selectedUnit) {
-      Alert.alert('Missing unit', 'Please select a measurement unit.');
-      return;
+      newErrors.unit = 'Please select a measurement unit.';
     }
 
-    const trimmedDate = expirationDate.trim();
-    if (trimmedDate && !/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)) {
-      Alert.alert('Invalid date', 'Use format YYYY-MM-DD (e.g. 2026-12-31).');
+    const dateResult = validateAndConvertDate(expirationDate);
+    if (!dateResult.valid) {
+      newErrors.expirationDate = dateResult.error;
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
       return;
     }
 
@@ -101,7 +134,7 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
           ingredientId: selectedIngredient.id,
           unitId: selectedUnit.id,
           quantity: parsedQuantity,
-          expirationDate: trimmedDate || null,
+          expirationDate: dateResult.iso,
         }),
       });
 
@@ -127,10 +160,7 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={styles.overlay}
-      >
+      <KeyboardAvoidingView behavior="padding" style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={styles.title}>Add to Pantry</Text>
@@ -148,7 +178,7 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
             >
               <Text style={styles.label}>Ingredient</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, errors.ingredient && styles.inputError]}
                 placeholder="Search ingredients..."
                 placeholderTextColor={COLORS.textSecondary}
                 value={searchQuery}
@@ -166,7 +196,10 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
                     <TouchableOpacity
                       key={item.id}
                       style={[styles.ingredientRow, isSelected && styles.ingredientRowSelected]}
-                      onPress={() => setSelectedIngredient(item)}
+                      onPress={() => {
+                        setSelectedIngredient(item);
+                        clearError('ingredient');
+                      }}
                     >
                       <Text
                         style={[
@@ -181,16 +214,21 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
                   );
                 })}
               </ScrollView>
+              {errors.ingredient && <Text style={styles.errorText}>{errors.ingredient}</Text>}
 
               <Text style={styles.label}>Quantity</Text>
               <TextInput
-                style={styles.input}
-                placeholder="e.g. 500"
+                style={[styles.input, errors.quantity && styles.inputError]}
+                placeholder="e.g. 500.0"
                 placeholderTextColor={COLORS.textSecondary}
                 keyboardType="decimal-pad"
                 value={quantity}
-                onChangeText={setQuantity}
+                onChangeText={(text) => {
+                  setQuantity(text);
+                  clearError('quantity');
+                }}
               />
+              {errors.quantity && <Text style={styles.errorText}>{errors.quantity}</Text>}
 
               <Text style={styles.label}>Unit</Text>
               <View style={styles.unitContainer}>
@@ -200,7 +238,10 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
                     <TouchableOpacity
                       key={unit.id}
                       style={[styles.unitPill, isSelected && styles.unitPillSelected]}
-                      onPress={() => setSelectedUnit(unit)}
+                      onPress={() => {
+                        setSelectedUnit(unit);
+                        clearError('unit');
+                      }}
                     >
                       <Text
                         style={[styles.unitPillText, isSelected && styles.unitPillTextSelected]}
@@ -211,14 +252,41 @@ export default function AddPantryModal({ visible, onClose, onAdded }) {
                   );
                 })}
               </View>
+              {errors.unit && <Text style={styles.errorText}>{errors.unit}</Text>}
 
               <Text style={styles.label}>Expiration Date (optional)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={COLORS.textSecondary}
+              <View style={[styles.dateInputRow, errors.expirationDate && styles.inputError]}>
+                <TextInput
+                  style={styles.dateTextInput}
+                  placeholder="DD/MM/YYYY"
+                  placeholderTextColor={COLORS.textSecondary}
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={10}
+                  value={expirationDate}
+                  onChangeText={(text) => {
+                    setExpirationDate(text);
+                    clearError('expirationDate');
+                  }}
+                />
+                <TouchableOpacity
+                  style={styles.calendarButton}
+                  onPress={() => setShowDatePicker(true)}
+                >
+                  <Ionicons name="calendar-outline" size={20} color={COLORS.primary} />
+                </TouchableOpacity>
+              </View>
+              {errors.expirationDate && (
+                <Text style={styles.errorText}>{errors.expirationDate}</Text>
+              )}
+
+              <CustomDatePickerModal
+                visible={showDatePicker}
                 value={expirationDate}
-                onChangeText={setExpirationDate}
+                onSelect={(formattedDate) => {
+                  setExpirationDate(formattedDate);
+                  clearError('expirationDate');
+                }}
+                onClose={() => setShowDatePicker(false)}
               />
 
               <TouchableOpacity
@@ -246,8 +314,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: COLORS.background,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
     padding: 20,
     maxHeight: '88%',
   },
@@ -255,7 +323,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   title: {
     fontSize: 20,
@@ -273,11 +341,40 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 12,
+    borderRadius: 4,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
     color: COLORS.textPrimary,
+  },
+  inputError: {
+    borderColor: COLORS.danger,
+    backgroundColor: '#FFF5F5',
+  },
+  errorText: {
+    color: COLORS.danger,
+    fontSize: 12,
+    marginTop: 4,
+    fontWeight: '500',
+  },
+  dateInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 4,
+  },
+  dateTextInput: {
+    flex: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: COLORS.textPrimary,
+  },
+  calendarButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   ingredientList: {
     maxHeight: 140,
