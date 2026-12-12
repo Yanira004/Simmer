@@ -14,33 +14,20 @@ public class RecipeService {
     private final RecipeRepository recipeRepository;
     private final RecipeIngredientRepository recipeIngredientRepository;
     private final RecipeStepRepository recipeStepRepository;
+    private final UserPantryRepository userPantryRepository;
 
     public RecipeService(RecipeRepository recipeRepository,
             RecipeIngredientRepository recipeIngredientRepository,
-            RecipeStepRepository recipeStepRepository) {
+            RecipeStepRepository recipeStepRepository,
+            UserPantryRepository userPantryRepository) {
         this.recipeRepository = recipeRepository;
         this.recipeIngredientRepository = recipeIngredientRepository;
         this.recipeStepRepository = recipeStepRepository;
+        this.userPantryRepository = userPantryRepository;
     }
 
     public List<RecipeResponse> getRecipes(String search, List<Long> excludeAllergenIds) {
-        List<Recipe> recipes;
-
-        if (excludeAllergenIds != null && !excludeAllergenIds.isEmpty()) {
-            recipes = recipeRepository.findRecipesExcludingAllergens(excludeAllergenIds);
-            if (search != null && !search.isBlank()) {
-                String lowerSearch = search.toLowerCase();
-                recipes = recipes.stream()
-                        .filter(r -> r.getTitle().toLowerCase().contains(lowerSearch))
-                        .collect(Collectors.toList());
-            }
-        } else if (search != null && !search.isBlank()) {
-            recipes = recipeRepository.findByTitleContainingIgnoreCase(search);
-        } else {
-            recipes = recipeRepository.findAll();
-        }
-
-        return recipes.stream()
+        return findFilteredRecipes(search, excludeAllergenIds).stream()
                 .map(this::toRecipeResponse)
                 .collect(Collectors.toList());
     }
@@ -49,9 +36,41 @@ public class RecipeService {
         return recipeRepository.findById(id).map(this::toRecipeDetailResponse);
     }
 
+    public List<RecipeMatchResponse> getMatchedRecipes(Long userId, String search, List<Long> excludeAllergenIds) {
+        Set<Long> pantryIngredientIds = userPantryRepository.findByUserId(userId).stream()
+                .map(pantryItem -> pantryItem.getIngredient().getId())
+                .collect(Collectors.toSet());
+
+        List<Recipe> recipes = findFilteredRecipes(search, excludeAllergenIds);
+
+        return recipes.stream()
+                .map(recipe -> toRecipeMatchResponse(recipe, pantryIngredientIds))
+                .sorted(Comparator
+                        .comparingInt(RecipeMatchResponse::getMatchPercentage).reversed()
+                        .thenComparingInt(r -> r.getMissingIngredients().size()))
+                .collect(Collectors.toList());
+    }
+
+    private List<Recipe> findFilteredRecipes(String search, List<Long> excludeAllergenIds) {
+        if (excludeAllergenIds != null && !excludeAllergenIds.isEmpty()) {
+            List<Recipe> recipes = recipeRepository.findRecipesExcludingAllergens(excludeAllergenIds);
+            if (search != null && !search.isBlank()) {
+                String lowerSearch = search.toLowerCase();
+                return recipes.stream()
+                        .filter(r -> r.getTitle().toLowerCase().contains(lowerSearch))
+                        .collect(Collectors.toList());
+            }
+            return recipes;
+        } else if (search != null && !search.isBlank()) {
+            return recipeRepository.findByTitleContainingIgnoreCase(search);
+        } else {
+            return recipeRepository.findAll();
+        }
+    }
+
     private RecipeResponse toRecipeResponse(Recipe recipe) {
         List<RecipeIngredient> ingredients = recipeIngredientRepository.findByRecipeId(recipe.getId());
-        int totalCalories = calculateTotalCalories(ingredients);
+        NutritionInfo nutrition = calculateNutritionPerServing(ingredients, recipe.getServings());
         List<String> allergens = extractAllergens(ingredients);
 
         return new RecipeResponse(
@@ -61,7 +80,7 @@ public class RecipeService {
                 recipe.getServings(),
                 recipe.getImageUrl(),
                 recipe.getPrepTime(),
-                totalCalories,
+                nutrition,
                 allergens);
     }
 
@@ -69,7 +88,7 @@ public class RecipeService {
         List<RecipeIngredient> recipeIngredients = recipeIngredientRepository.findByRecipeId(recipe.getId());
         List<RecipeStep> recipeSteps = recipeStepRepository.findByRecipeIdOrderByStepNumberAsc(recipe.getId());
 
-        int totalCalories = calculateTotalCalories(recipeIngredients);
+        NutritionInfo nutrition = calculateNutritionPerServing(recipeIngredients, recipe.getServings());
         List<String> allergens = extractAllergens(recipeIngredients);
 
         List<RecipeIngredientResponse> ingredientDtos = recipeIngredients.stream()
@@ -95,35 +114,97 @@ public class RecipeService {
                 recipe.getServings(),
                 recipe.getImageUrl(),
                 recipe.getPrepTime(),
-                totalCalories,
+                nutrition,
                 allergens,
                 ingredientDtos,
                 stepDtos);
     }
 
-    private int calculateTotalCalories(List<RecipeIngredient> ingredients) {
-        double total = 0.0;
-        for (RecipeIngredient ri : ingredients) {
-            Float calPer100 = ri.getIngredient().getCalories();
-            if (calPer100 == null || ri.getQuantity() == null)
-                continue;
+    private RecipeMatchResponse toRecipeMatchResponse(Recipe recipe, Set<Long> pantryIngredientIds) {
+        List<RecipeIngredient> recipeIngredients = recipeIngredientRepository.findByRecipeId(recipe.getId());
+        NutritionInfo nutrition = calculateNutritionPerServing(recipeIngredients, recipe.getServings());
+        List<String> allergens = extractAllergens(recipeIngredients);
 
-            String unit = ri.getUnit().getName().toLowerCase();
-            float qty = ri.getQuantity();
+        int matchedCount = 0;
+        List<String> missingIngredients = new ArrayList<>();
 
-            if (unit.equals("g") || unit.equals("ml")) {
-                total += (qty / 100.0) * calPer100;
-            } else if (unit.equals("kg") || unit.equals("l")) {
-                total += qty * 10.0 * calPer100;
-            } else if (unit.equals("tbsp")) {
-                total += (qty * 15.0 / 100.0) * calPer100;
-            } else if (unit.equals("tsp")) {
-                total += (qty * 5.0 / 100.0) * calPer100;
+        for (RecipeIngredient ri : recipeIngredients) {
+            Long ingId = ri.getIngredient().getId();
+            if (pantryIngredientIds.contains(ingId)) {
+                matchedCount++;
             } else {
-                total += (qty * 50.0 / 100.0) * calPer100;
+                missingIngredients.add(ri.getIngredient().getName());
             }
         }
-        return (int) Math.round(total);
+
+        int totalCount = recipeIngredients.size();
+        int matchPercentage = (totalCount == 0) ? 0 : (int) Math.round((matchedCount * 100.0) / totalCount);
+
+        return new RecipeMatchResponse(
+                recipe.getId(),
+                recipe.getTitle(),
+                recipe.getDescription(),
+                recipe.getServings(),
+                recipe.getImageUrl(),
+                recipe.getPrepTime(),
+                nutrition,
+                allergens,
+                matchPercentage,
+                matchedCount,
+                totalCount,
+                missingIngredients);
+    }
+
+    private NutritionInfo calculateNutritionPerServing(List<RecipeIngredient> ingredients, Integer servings) {
+        double totalCalories = 0.0;
+        double totalProteins = 0.0;
+        double totalCarbs = 0.0;
+        double totalFat = 0.0;
+
+        for (RecipeIngredient ri : ingredients) {
+            if (ri.getQuantity() == null || ri.getIngredient() == null || ri.getUnit() == null) {
+                continue;
+            }
+
+            double factor = getHundredGramFactor(ri.getQuantity(), ri.getUnit().getName());
+            Ingredient ing = ri.getIngredient();
+
+            if (ing.getCalories() != null)
+                totalCalories += factor * ing.getCalories();
+            if (ing.getProteins() != null)
+                totalProteins += factor * ing.getProteins();
+            if (ing.getCarbs() != null)
+                totalCarbs += factor * ing.getCarbs();
+            if (ing.getFat() != null)
+                totalFat += factor * ing.getFat();
+        }
+
+        int divisor = (servings != null && servings > 0) ? servings : 1;
+
+        return new NutritionInfo(
+                (int) Math.round(totalCalories / divisor),
+                roundOneDecimal(totalProteins / divisor),
+                roundOneDecimal(totalCarbs / divisor),
+                roundOneDecimal(totalFat / divisor));
+    }
+
+    private double getHundredGramFactor(float qty, String unitName) {
+        String unit = unitName.toLowerCase();
+        if (unit.equals("g") || unit.equals("ml")) {
+            return qty / 100.0;
+        } else if (unit.equals("kg") || unit.equals("l")) {
+            return qty * 10.0;
+        } else if (unit.equals("tbsp")) {
+            return (qty * 15.0) / 100.0;
+        } else if (unit.equals("tsp")) {
+            return (qty * 5.0) / 100.0;
+        } else {
+            return (qty * 50.0) / 100.0;
+        }
+    }
+
+    private float roundOneDecimal(double value) {
+        return (float) (Math.round(value * 10.0) / 10.0);
     }
 
     private List<String> extractAllergens(List<RecipeIngredient> ingredients) {

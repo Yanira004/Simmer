@@ -1,39 +1,51 @@
 package com.simmer.simmer_backend.controller;
 
-import com.simmer.simmer_backend.model.Recipe;
-import com.simmer.simmer_backend.repository.RecipeRepository;
+import com.simmer.simmer_backend.dto.RecipeDetailResponse;
+import com.simmer.simmer_backend.dto.RecipeMatchResponse;
+import com.simmer.simmer_backend.dto.RecipeResponse;
+import com.simmer.simmer_backend.service.RecipeService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/recipes")
 @CrossOrigin(origins = "*")
 public class RecipeController {
 
-    private final RecipeRepository recipeRepository;
+    private final RecipeService recipeService;
 
-    public RecipeController(RecipeRepository recipeRepository) {
-        this.recipeRepository = recipeRepository;
+    public RecipeController(RecipeService recipeService) {
+        this.recipeService = recipeService;
     }
 
     // GET: /api/recipes
+    // GET: /api/recipes?search=chicken
+    // GET: /api/recipes?excludeAllergens=1,2
+    // GET: /api/recipes?search=pasta&excludeAllergens=1
     @GetMapping
-    public ResponseEntity<List<Recipe>> getAllRecipes() {
-        return ResponseEntity.ok(recipeRepository.findAll());
+    public ResponseEntity<List<RecipeResponse>> getAllRecipes(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) List<Long> excludeAllergens) {
+        return ResponseEntity.ok(recipeService.getRecipes(search, excludeAllergens));
     }
 
-    // GET: /api/recipes/4
+    // GET: /api/recipes/1
     @GetMapping("/{id}")
-    public ResponseEntity<Recipe> getRecipeById(@PathVariable Long id) {
-        Optional<Recipe> recipe = recipeRepository.findById(id);
+    public ResponseEntity<RecipeDetailResponse> getRecipeById(@PathVariable Long id) {
+        return recipeService.getRecipeById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
 
-        if (recipe.isPresent()) {
-            return ResponseEntity.ok(recipe.get());
-        } else {
-            return ResponseEntity.notFound().build();
-        }
+    // GET: /api/recipes/match/1
+    // GET: /api/recipes/match/1?search=chicken&excludeAllergens=1
+    @GetMapping("/match/{userId}")
+    public ResponseEntity<List<RecipeMatchResponse>> getMatchedRecipes(
+            @PathVariable Long userId,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) List<Long> excludeAllergens) {
+        return ResponseEntity.ok(recipeService.getMatchedRecipes(userId, search, excludeAllergens));
     }
 }

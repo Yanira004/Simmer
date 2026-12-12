@@ -9,18 +9,18 @@ public class RecipeResponse {
     private Integer servings;
     private String imageUrl;
     private String prepTime;
-    private Integer totalCalories;
+    private NutritionInfo nutritionPerServing;
     private List<String> allergens;
 
-    public RecipeResponse(Long id, String title, String description, Integer servings, String imageUrl, String prepTime,
-            Integer totalCalories, List<String> allergens) {
+    public RecipeResponse(Long id, String title, String description, Integer servings,
+            String imageUrl, String prepTime, NutritionInfo nutritionPerServing, List<String> allergens) {
         this.id = id;
         this.title = title;
         this.description = description;
         this.servings = servings;
         this.imageUrl = imageUrl;
         this.prepTime = prepTime;
-        this.totalCalories = totalCalories;
+        this.nutritionPerServing = nutritionPerServing;
         this.allergens = allergens;
     }
 
@@ -48,12 +48,11 @@ public class RecipeResponse {
         return prepTime;
     }
 
-    public Integer getTotalCalories() {
-        return totalCalories;
+    public NutritionInfo getNutritionPerServing() {
+        return nutritionPerServing;
     }
 
     public List<String> getAllergens() {
         return allergens;
     }
-
 }
