@@ -13,10 +13,13 @@ public class Recipe {
     @Column(nullable = false)
     private String title;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
-    @Column(nullable = false)
+    @Column
+    private Integer servings;
+
+    @Column
     private String imageUrl;
 
     @Column(nullable = false)
@@ -32,10 +35,11 @@ public class Recipe {
     public Recipe() {
     }
 
-    public Recipe(Long id, String title, String description, String imageUrl, String prepTime) {
+    public Recipe(Long id, String title, String description, Integer servings, String imageUrl, String prepTime) {
         this.id = id;
         this.title = title;
         this.description = description;
+        this.servings = servings;
         this.imageUrl = imageUrl;
         this.prepTime = prepTime;
     }
@@ -62,6 +66,14 @@ public class Recipe {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public Integer getServings() {
+        return servings;
+    }
+
+    public void setServings(Integer servings) {
+        this.servings = servings;
     }
 
     public String getImageUrl() {
