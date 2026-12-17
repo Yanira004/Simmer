@@ -223,7 +223,7 @@ export default function RecipeDetailScreen({ route, navigation }) {
             <Ionicons name="time-outline" size={14} color={COLORS.textPrimary} />
             <Text style={styles.metaBold}>{recipe.prepTime}</Text>
             <Text style={styles.metaDot}>•</Text>
-            <Text style={styles.metaBold}>{recipe.ingredients?.length || 0} ingredients</Text>
+            <Text style={styles.metaBold}>{recipe.difficulty}</Text>
           </View>
 
           {recipe.allergens && recipe.allergens.length > 0 && (
@@ -234,6 +234,27 @@ export default function RecipeDetailScreen({ route, navigation }) {
               </Text>
             </View>
           )}
+
+          {/* Nutrition Per Serving */}
+          <Text style={styles.sectionMicroTitle}>NUTRITION · PER SERVING</Text>
+          <View style={styles.nutritionRow}>
+            <View style={styles.nutritionBox}>
+              <Text style={styles.nutritionValue}>{nutrition.calories}</Text>
+              <Text style={styles.nutritionLabel}>kcal</Text>
+            </View>
+            <View style={styles.nutritionBox}>
+              <Text style={styles.nutritionValue}>{nutrition.proteins}g</Text>
+              <Text style={styles.nutritionLabel}>Protein</Text>
+            </View>
+            <View style={styles.nutritionBox}>
+              <Text style={styles.nutritionValue}>{nutrition.carbs}g</Text>
+              <Text style={styles.nutritionLabel}>Carbs</Text>
+            </View>
+            <View style={styles.nutritionBox}>
+              <Text style={styles.nutritionValue}>{nutrition.fat}g</Text>
+              <Text style={styles.nutritionLabel}>Fat</Text>
+            </View>
+          </View>
 
           {/* Servings Scaler */}
           <View style={styles.servingsCard}>
@@ -263,26 +284,6 @@ export default function RecipeDetailScreen({ route, navigation }) {
             </View>
           </View>
 
-          {/* Nutrition Per Serving */}
-          <Text style={styles.sectionMicroTitle}>NUTRITION · PER SERVING</Text>
-          <View style={styles.nutritionRow}>
-            <View style={styles.nutritionBox}>
-              <Text style={styles.nutritionValue}>{nutrition.calories}</Text>
-              <Text style={styles.nutritionLabel}>kcal</Text>
-            </View>
-            <View style={styles.nutritionBox}>
-              <Text style={styles.nutritionValue}>{nutrition.proteins}g</Text>
-              <Text style={styles.nutritionLabel}>Protein</Text>
-            </View>
-            <View style={styles.nutritionBox}>
-              <Text style={styles.nutritionValue}>{nutrition.carbs}g</Text>
-              <Text style={styles.nutritionLabel}>Carbs</Text>
-            </View>
-            <View style={styles.nutritionBox}>
-              <Text style={styles.nutritionValue}>{nutrition.fat}g</Text>
-              <Text style={styles.nutritionLabel}>Fat</Text>
-            </View>
-          </View>
 
           {/* Ingredients */}
           <Text style={styles.sectionTitle}>Ingredients</Text>
@@ -504,7 +505,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#EBF2EE',
+    backgroundColor: COLORS.surface,
     borderRadius: 12,
     padding: 14,
     marginTop: 6,
@@ -554,7 +555,7 @@ const styles = StyleSheet.create({
   },
   nutritionBox: {
     flex: 1,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.background,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -591,7 +592,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1.5,
     borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceSoft,
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 1,

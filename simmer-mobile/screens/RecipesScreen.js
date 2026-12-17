@@ -186,6 +186,11 @@ export default function RecipesScreen({ navigation, route }) {
             </View>
 
             <View style={styles.metaItem}>
+               <Text style={styles.metaText}>{" •"}</Text>
+              <Text style={styles.metaText}>{item.difficulty}</Text>
+            </View>
+
+            <View style={styles.metaItem}>
               <Ionicons name="flame-outline" size={14} color={COLORS.textSecondary} />
               <Text style={styles.metaText}>{calories} kcal / serving</Text>
             </View>
@@ -349,7 +354,7 @@ const styles = StyleSheet.create({
   },
   modeSwitch: {
     flexDirection: 'row',
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceSoft,
     borderRadius: 8,
     padding: 4,
     borderWidth: 1,
@@ -386,7 +391,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceSoft,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -403,7 +408,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 8,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceSoft,  
     borderWidth: 1,
     borderColor: COLORS.border,
     justifyContent: 'center',
@@ -495,6 +500,8 @@ const styles = StyleSheet.create({
     height: 110,
     gap: 14,
     backgroundColor: COLORS.border,
+    margin: 8,
+    borderRadius: 10,
   },
   imagePlaceholder: {
     justifyContent: 'center',
@@ -514,6 +521,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cardBody: {
+    flex: 1,
+    justifyContent: 'center',
     padding: 12,
     gap: 6,
   },
@@ -525,7 +534,8 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 7,
+    flexWrap: 'wrap',
   },
   metaItem: {
     flexDirection: 'row',
@@ -535,14 +545,6 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 13,
     color: COLORS.textSecondary,
-    justifyContent: 'center',
-    flex: 1,
-  },
-  descriptionText: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    lineHeight: 18,
-    marginTop: 2,
   },
   missingText: {
     fontSize: 12,
