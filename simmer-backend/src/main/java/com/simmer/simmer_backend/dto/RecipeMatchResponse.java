@@ -9,6 +9,7 @@ public class RecipeMatchResponse {
     private Integer servings;
     private String imageUrl;
     private String prepTime;
+    private String difficulty;
     private NutritionInfo nutritionPerServing;
     private List<String> allergens;
     private Integer matchPercentage;
@@ -17,15 +18,16 @@ public class RecipeMatchResponse {
     private List<String> missingIngredients;
 
     public RecipeMatchResponse(Long id, String title, String description, Integer servings,
-            String imageUrl, String prepTime, NutritionInfo nutritionPerServing, List<String> allergens,
-            Integer matchPercentage, Integer matchedIngredientsCount, Integer totalIngredientsCount,
-            List<String> missingIngredients) {
+            String imageUrl, String prepTime, String difficulty, NutritionInfo nutritionPerServing,
+            List<String> allergens, Integer matchPercentage, Integer matchedIngredientsCount,
+            Integer totalIngredientsCount, List<String> missingIngredients) {
         this.id = id;
         this.title = title;
         this.description = description;
         this.servings = servings;
         this.imageUrl = imageUrl;
         this.prepTime = prepTime;
+        this.difficulty = difficulty;
         this.nutritionPerServing = nutritionPerServing;
         this.allergens = allergens;
         this.matchPercentage = matchPercentage;
@@ -56,6 +58,10 @@ public class RecipeMatchResponse {
 
     public String getPrepTime() {
         return prepTime;
+    }
+
+    public String getDifficulty() {
+        return difficulty;
     }
 
     public NutritionInfo getNutritionPerServing() {

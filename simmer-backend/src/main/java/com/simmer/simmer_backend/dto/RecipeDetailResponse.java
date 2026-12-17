@@ -9,20 +9,22 @@ public class RecipeDetailResponse {
     private Integer servings;
     private String imageUrl;
     private String prepTime;
+    private String difficulty;
     private NutritionInfo nutritionPerServing;
     private List<String> allergens;
     private List<RecipeIngredientResponse> ingredients;
     private List<RecipeStepResponse> steps;
 
     public RecipeDetailResponse(Long id, String title, String description, Integer servings,
-            String imageUrl, String prepTime, NutritionInfo nutritionPerServing, List<String> allergens,
-            List<RecipeIngredientResponse> ingredients, List<RecipeStepResponse> steps) {
+            String imageUrl, String prepTime, String difficulty, NutritionInfo nutritionPerServing,
+            List<String> allergens, List<RecipeIngredientResponse> ingredients, List<RecipeStepResponse> steps) {
         this.id = id;
         this.title = title;
         this.description = description;
         this.servings = servings;
         this.imageUrl = imageUrl;
         this.prepTime = prepTime;
+        this.difficulty = difficulty;
         this.nutritionPerServing = nutritionPerServing;
         this.allergens = allergens;
         this.ingredients = ingredients;
@@ -51,6 +53,10 @@ public class RecipeDetailResponse {
 
     public String getPrepTime() {
         return prepTime;
+    }
+
+    public String getDifficulty() {
+        return difficulty;
     }
 
     public NutritionInfo getNutritionPerServing() {

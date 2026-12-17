@@ -80,6 +80,7 @@ public class RecipeService {
                 recipe.getServings(),
                 recipe.getImageUrl(),
                 recipe.getPrepTime(),
+                recipe.getDifficulty(),
                 nutrition,
                 allergens);
     }
@@ -114,6 +115,7 @@ public class RecipeService {
                 recipe.getServings(),
                 recipe.getImageUrl(),
                 recipe.getPrepTime(),
+                recipe.getDifficulty(),
                 nutrition,
                 allergens,
                 ingredientDtos,
@@ -147,6 +149,7 @@ public class RecipeService {
                 recipe.getServings(),
                 recipe.getImageUrl(),
                 recipe.getPrepTime(),
+                recipe.getDifficulty(),
                 nutrition,
                 allergens,
                 matchPercentage,

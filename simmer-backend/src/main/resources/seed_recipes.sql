@@ -10,8 +10,10 @@
 BEGIN;
 
 -- -----------------------------------------------------------------------------
--- 0. Synchronize identity sequences with existing rows
+-- 0. Ensure difficulty column exists & synchronize identity sequences
 -- -----------------------------------------------------------------------------
+ALTER TABLE recipes ADD COLUMN IF NOT EXISTS difficulty VARCHAR(20);
+
 SELECT setval(
     pg_get_serial_sequence('recipes', 'id'),
     COALESCE((SELECT MAX(id) FROM recipes), 1),
@@ -39,94 +41,106 @@ CREATE TEMP TABLE _seeded_recipes (
 ) ON COMMIT DROP;
 
 WITH inserted_recipes AS (
-    INSERT INTO recipes (title, description, servings, image_url, prep_time, is_personal, author_id)
-    SELECT v.title, v.description, v.servings, v.image_url, v.prep_time, false, NULL
+    INSERT INTO recipes (title, description, servings, image_url, prep_time, difficulty, is_personal, author_id)
+    SELECT v.title, v.description, v.servings, v.image_url, v.prep_time, v.difficulty, false, NULL
     FROM (VALUES
         (
             'Garlic Butter Chicken',
             'Juicy pan-seared chicken breast basted in rich garlic butter with freshly cracked black pepper. Quick enough for any weeknight dinner.',
             2,
-            'https://images.unsplash.com/photo-1604908176997-125f2596f378?auto=format&fit=crop&w=800&q=80',
-            '25 min'
+            'https://images.pexels.com/photos/5638529/pexels-photo-5638529.jpeg?auto=compress&cs=tinysrgb&w=800',
+            '25 min',
+            'Easy'
         ),
         (
             'Classic Cheese Omelette',
             'Fluffy French-style folded omelette filled with melted cheddar cheese and cooked gently in butter.',
             1,
             'https://images.unsplash.com/photo-1510693206972-df098062cb71?auto=format&fit=crop&w=800&q=80',
-            '10 min'
+            '10 min',
+            'Easy'
         ),
         (
             'Spaghetti Marinara',
             'Al dente spaghetti tossed in a bright, garlicky homemade tomato sauce and finished with grated Parmesan.',
             4,
             'https://images.unsplash.com/photo-1546549032-9571cd6b27df?auto=format&fit=crop&w=800&q=80',
-            '30 min'
+            '30 min',
+            'Medium'
         ),
         (
             'Creamy Mushroom Pasta',
             'Tender penne pasta coated in a velvety garlic, mushroom, heavy cream, and Parmesan sauce.',
             3,
-            'https://images.unsplash.com/photo-1621996346565-e3d5d6281298?auto=format&fit=crop&w=800&q=80',
-            '25 min'
+            'https://www.themealdb.com/images/media/meals/0jv5gx1661040802.jpg',
+            '25 min',
+            'Medium'
         ),
         (
             'Salmon & Broccoli Bowl',
             'Pan-seared Atlantic salmon served over fluffy basmati rice with tender roasted broccoli and a savory soy glaze.',
             2,
             'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=800&q=80',
-            '30 min'
+            '30 min',
+            'Hard'
         ),
         (
             'Crispy Tofu Stir-Fry',
             'Golden crispy tofu tossed with bell pepper, carrot, zucchini, fresh ginger, and savory soy sauce over steamed white rice.',
             2,
             'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80',
-            '25 min'
+            '25 min',
+            'Medium'
         ),
         (
             'Red Lentil Coconut Curry',
             'Warming, creamy red lentil curry simmered in coconut milk with garlic, ginger, tomato paste, and fresh spinach.',
             4,
             'https://images.unsplash.com/photo-1455619452474-d2be8b1e70cd?auto=format&fit=crop&w=800&q=80',
-            '35 min'
+            '35 min',
+            'Medium'
         ),
         (
             'Chicken & Rice Skillet',
             'A comforting one-pan dinner of seared chicken breast simmered with white rice, sweet bell pepper, onion, and garlic.',
             3,
             'https://images.unsplash.com/photo-1516714435131-44d6b64dc6a2?auto=format&fit=crop&w=800&q=80',
-            '40 min'
+            '40 min',
+            'Hard'
         ),
         (
             'Spinach Mozzarella Quesadilla',
             'Crispy golden flour tortillas stuffed with wilted garlic spinach and gooey melted mozzarella cheese.',
             2,
-            'https://images.unsplash.com/photo-1618040996373-791e03af22ad?auto=format&fit=crop&w=800&q=80',
-            '15 min'
+            'https://images.pexels.com/photos/32351725/pexels-photo-32351725.jpeg?auto=compress&cs=tinysrgb&w=800',
+            '15 min',
+            'Easy'
         ),
         (
             'Honey Oat Pancakes',
             'Wholesome, tender pancakes made with rolled oats, flour, milk, and eggs, lightly sweetened and drizzled with honey.',
             2,
             'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=800&q=80',
-            '20 min'
+            '20 min',
+            'Easy'
         ),
         (
             'Tuna & Chickpea Salad',
             'Protein-packed Mediterranean-inspired salad combining tuna, hearty chickpeas, sweet cherry tomatoes, onion, and olive oil.',
             2,
             'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
-            '15 min'
+            '15 min',
+            'Easy'
         ),
         (
             'Cheesy Baked Potatoes',
             'Fluffy oven-baked potatoes loaded with butter, melted cheddar cheese, crispy bacon, and a cool dollop of Greek yogurt.',
             2,
-            'https://images.unsplash.com/photo-1518977676601-b5f1321a5a53?auto=format&fit=crop&w=800&q=80',
-            '50 min'
+            'https://images.pexels.com/photos/34495400/pexels-photo-34495400.jpeg?auto=compress&cs=tinysrgb&w=800',
+            '50 min',
+            'Medium'
         )
-    ) AS v(title, description, servings, image_url, prep_time)
+    ) AS v(title, description, servings, image_url, prep_time, difficulty)
     WHERE NOT EXISTS (
         SELECT 1 FROM recipes r WHERE LOWER(r.title) = LOWER(v.title)
     )
