@@ -46,7 +46,7 @@ WITH inserted_recipes AS (
             'Garlic Butter Chicken',
             'Juicy pan-seared chicken breast basted in rich garlic butter with freshly cracked black pepper. Quick enough for any weeknight dinner.',
             2,
-            'https://images.unsplash.com/photo-1604908176997-125f2596f378?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/5638529/pexels-photo-5638529.jpeg?auto=compress&cs=tinysrgb&w=800',
             '25 min'
         ),
         (
@@ -67,7 +67,7 @@ WITH inserted_recipes AS (
             'Creamy Mushroom Pasta',
             'Tender penne pasta coated in a velvety garlic, mushroom, heavy cream, and Parmesan sauce.',
             3,
-            'https://images.unsplash.com/photo-1621996346565-e3d5d6281298?auto=format&fit=crop&w=800&q=80',
+            'https://www.themealdb.com/images/media/meals/0jv5gx1661040802.jpg',
             '25 min'
         ),
         (
@@ -102,7 +102,7 @@ WITH inserted_recipes AS (
             'Spinach Mozzarella Quesadilla',
             'Crispy golden flour tortillas stuffed with wilted garlic spinach and gooey melted mozzarella cheese.',
             2,
-            'https://images.unsplash.com/photo-1618040996373-791e03af22ad?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/32351725/pexels-photo-32351725.jpeg?auto=compress&cs=tinysrgb&w=800',
             '15 min'
         ),
         (
@@ -123,7 +123,7 @@ WITH inserted_recipes AS (
             'Cheesy Baked Potatoes',
             'Fluffy oven-baked potatoes loaded with butter, melted cheddar cheese, crispy bacon, and a cool dollop of Greek yogurt.',
             2,
-            'https://images.unsplash.com/photo-1518977676601-b5f1321a5a53?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/34495400/pexels-photo-34495400.jpeg?auto=compress&cs=tinysrgb&w=800',
             '50 min'
         )
     ) AS v(title, description, servings, image_url, prep_time)
