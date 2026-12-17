@@ -53,7 +53,7 @@ export default function App() {
     <>
       <StatusBar style="light" />
       <NavigationContainer>
-        <Tab.Navigator
+        <Tab.Navigator backBehavior="none"
           screenOptions={({ route }) => ({
             tabBarIcon: ({ focused, color, size }) => {
               const iconName =

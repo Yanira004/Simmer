@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   StyleSheet,
+  BackHandler,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -58,6 +59,24 @@ export default function RecipesScreen({ navigation, route }) {
       navigation.setParams({ matchPantry: undefined });
     }
   }, [route?.params?.matchPantry]);
+
+  useFocusEffect(
+  useCallback(() => {
+    const onBackPress = () => {
+      if (searchQuery.length > 0 || excludedAllergenIds.length > 0 || showAllergenFilter) {
+        setSearchQuery('');
+        setDebouncedSearch('');
+        setExcludedAllergenIds([]);
+        setShowAllergenFilter(false);
+        return true; 
+      }
+      return false; 
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => subscription.remove();
+  }, [searchQuery, excludedAllergenIds, showAllergenFilter])
+  );
 
   const fetchRecipes = useCallback(
     async (isRefresh = false) => {
@@ -181,23 +200,7 @@ export default function RecipesScreen({ navigation, route }) {
             )}
           </View>
 
-          {hasMatchData ? (
-            <Text
-              style={[
-                styles.missingText,
-                item.missingIngredients?.length === 0 && styles.readyText,
-              ]}
-              numberOfLines={1}
-            >
-              {formatMissingText(item.missingIngredients)}
-            </Text>
-          ) : (
-            !!item.description && (
-              <Text style={styles.descriptionText} numberOfLines={2}>
-                {item.description}
-              </Text>
-            )
-          )}
+          
         </View>
       </TouchableOpacity>
     );
@@ -472,18 +475,25 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   card: {
-    backgroundColor: COLORS.surface,
+    backgroundColor:COLORS.background,
+    flexDirection: 'row',
     borderRadius: 10,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: COLORS.border,
+    shadowColor: COLORS.textPrimary,
+    shadowOffset: { width: 0, height: 0.2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
   },
   imageContainer: {
     position: 'relative',
   },
   image: {
-    width: '100%',
-    height: 160,
+    width: 110,
+    height: 110,
+    gap: 14,
     backgroundColor: COLORS.border,
   },
   imagePlaceholder: {
@@ -525,6 +535,8 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 13,
     color: COLORS.textSecondary,
+    justifyContent: 'center',
+    flex: 1,
   },
   descriptionText: {
     fontSize: 13,

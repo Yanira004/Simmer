@@ -25,6 +25,9 @@ public class Recipe {
     @Column(nullable = false)
     private String prepTime;
 
+    @Column(length = 20)
+    private String difficulty;
+
     @Column
     private Boolean isPersonal;
 
@@ -90,6 +93,14 @@ public class Recipe {
 
     public void setPrepTime(String prepTime) {
         this.prepTime = prepTime;
+    }
+
+    public String getDifficulty() {
+        return difficulty;
+    }
+
+    public void setDifficulty(String difficulty) {
+        this.difficulty = difficulty;
     }
 
     public Boolean getIsPersonal() {

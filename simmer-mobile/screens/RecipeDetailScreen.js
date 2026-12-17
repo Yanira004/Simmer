@@ -13,7 +13,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants/colors';
 import { API_BASE_URL as API_URL, CURRENT_USER_ID } from '../constants/api';
 
-// Componentă dedicată pentru Simmer Timer (per pas)
 function StepTimer({ minutes }) {
   const initialSeconds = minutes * 60;
   const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
@@ -105,7 +104,7 @@ export default function RecipeDetailScreen({ route, navigation }) {
 
       const [recipeRes, pantryRes] = await Promise.all([
         fetch(`${API_URL}/recipes/${recipeId}`),
-        fetch(`${API_URL}/pantry/${CURRENT_USER_ID}`),
+        fetch(`${API_URL}/pantry/user/${CURRENT_USER_ID}`),
       ]);
 
       if (!recipeRes.ok) {
