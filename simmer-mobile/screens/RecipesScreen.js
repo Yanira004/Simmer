@@ -194,15 +194,6 @@ export default function RecipesScreen({ navigation, route }) {
               <Ionicons name="flame-outline" size={14} color={COLORS.textSecondary} />
               <Text style={styles.metaText}>{calories} kcal / serving</Text>
             </View>
-
-            {hasMatchData && (
-              <View style={styles.metaItem}>
-                <Ionicons name="basket-outline" size={14} color={COLORS.textSecondary} />
-                <Text style={styles.metaText}>
-                  {item.matchedIngredientsCount}/{item.totalIngredientsCount}
-                </Text>
-              </View>
-            )}
           </View>
 
           

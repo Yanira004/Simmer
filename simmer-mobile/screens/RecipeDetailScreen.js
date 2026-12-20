@@ -7,30 +7,126 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
-  SafeAreaView,
+  Vibration,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants/colors';
+import * as Clipboard from 'expo-clipboard';
+import * as Notifications from 'expo-notifications';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { API_BASE_URL as API_URL, CURRENT_USER_ID } from '../constants/api';
 
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+function extractMinutesFromText(text) {
+  if (!text) return null;
+
+  const minMatch = text.match(/(\d+)\s*(?:-\s*\d+\s*)?(?:minutes?|mins?)\b/i);
+  if (minMatch) {
+    const mins = parseInt(minMatch[1], 10);
+    return mins > 0 ? mins : null;
+  }
+
+  const hourMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:-\s*\d+(?:\.\d+)?\s*)?(?:hours?|hrs?)\b/i);
+  if (hourMatch) {
+    const mins = Math.round(parseFloat(hourMatch[1]) * 60);
+    return mins > 0 ? mins : null;
+  }
+
+  return null;
+}
+
 function StepTimer({ minutes }) {
-  const initialSeconds = minutes * 60;
-  const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
+  const [customMinutes, setCustomMinutes] = useState(minutes);
+  const [secondsLeft, setSecondsLeft] = useState(minutes * 60);
   const [running, setRunning] = useState(false);
+  const [ringing, setRinging] = useState(false);
+
   const intervalRef = useRef(null);
+  const endTimeRef = useRef(null);
+  const notifIdRef = useRef(null);
+  const player = useAudioPlayer(require('../assets/alarm.mp3'));
 
   useEffect(() => {
-    if (running && secondsLeft > 0) {
+    return () => {
+      clearInterval(intervalRef.current);
+      Vibration.cancel();
+      try {
+        player.pause();
+      } catch {}
+    };
+  }, [player]);
+
+  const cancelScheduledNotification = async () => {
+    if (notifIdRef.current) {
+      await Notifications.cancelScheduledNotificationAsync(notifIdRef.current).catch(() => {});
+      notifIdRef.current = null;
+    }
+  };
+
+  const scheduleNotification = async (seconds) => {
+    await cancelScheduledNotification();
+    const { status } = await Notifications.requestPermissionsAsync();
+    if (status !== 'granted') return;
+
+    notifIdRef.current = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: 'Simmer Timer Done!',
+        body: `Your ${customMinutes}-minute cooking step is finished.`,
+        sound: true,
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: Math.max(1, seconds),
+      },
+    });
+  };
+
+  const startAlarm = async () => {
+    setRinging(true);
+    Vibration.vibrate([0, 500, 400], true);
+
+    try {
+      await setAudioModeAsync({
+        playsInSilentMode: true,
+        shouldPlayInBackground: true,
+      });
+      player.loop = true;
+      player.seekTo(0);
+      player.play();
+    } catch (err) {
+      console.log('ALARM SOUND ERROR:', err);
+    }
+  };
+
+  const stopAlarm = async () => {
+    setRinging(false);
+    Vibration.cancel();
+    try {
+      player.pause();
+      player.seekTo(0);
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (running) {
       intervalRef.current = setInterval(() => {
-        setSecondsLeft((prev) => {
-          if (prev <= 1) {
-            clearInterval(intervalRef.current);
-            setRunning(false);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
+        const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000));
+        setSecondsLeft(remaining);
+
+        if (remaining <= 0) {
+          clearInterval(intervalRef.current);
+          setRunning(false);
+          startAlarm();
+        }
+      }, 500);
     }
     return () => clearInterval(intervalRef.current);
   }, [running]);
@@ -41,36 +137,95 @@ function StepTimer({ minutes }) {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  const handleReset = () => {
+  const handleToggleRun = async () => {
+    if (ringing) {
+      await stopAlarm();
+      return;
+    }
+
+    if (running) {
+      setRunning(false);
+      await cancelScheduledNotification();
+    } else {
+      const secsToRun = secondsLeft === 0 ? customMinutes * 60 : secondsLeft;
+      setSecondsLeft(secsToRun);
+      endTimeRef.current = Date.now() + secsToRun * 1000;
+      setRunning(true);
+      await scheduleNotification(secsToRun);
+    }
+  };
+
+  const adjustMinutes = async (delta) => {
+    if (ringing) await stopAlarm();
+
+    if (running) {
+      const nextSeconds = Math.max(60, secondsLeft + delta * 60);
+      setSecondsLeft(nextSeconds);
+      endTimeRef.current = Date.now() + nextSeconds * 1000;
+      await scheduleNotification(nextSeconds);
+    } else {
+      const nextMins = Math.max(1, customMinutes + delta);
+      setCustomMinutes(nextMins);
+      setSecondsLeft(nextMins * 60);
+    }
+  };
+
+  const handleReset = async () => {
     setRunning(false);
-    setSecondsLeft(initialSeconds);
+    await stopAlarm();
+    await cancelScheduledNotification();
+    setCustomMinutes(minutes);
+    setSecondsLeft(minutes * 60);
   };
 
   return (
-    <View style={styles.timerCard}>
+    <View style={[styles.timerCard, ringing && styles.timerCardRinging]}>
       <View style={styles.timerHeader}>
         <View style={styles.timerDot} />
-        <Text style={styles.timerLabel}>SIMMER TIMER</Text>
+        <Text style={styles.timerLabel}>
+          {ringing ? 'TIME IS UP!' : 'SIMMER TIMER'}
+        </Text>
       </View>
 
       <View style={styles.timerDisplayRow}>
-        <Text style={styles.timerPrefix}>Timer: </Text>
-        <Text style={styles.timerValue}>{formatTime(secondsLeft)}</Text>
-        <Text style={styles.timerSuffix}> {secondsLeft === 0 ? 'done!' : 'left'}</Text>
+        <TouchableOpacity
+          style={styles.timerAdjustBtn}
+          onPress={() => adjustMinutes(-1)}
+          activeOpacity={0.75}
+        >
+          <Ionicons name="remove" size={16} color={COLORS.white} />
+        </TouchableOpacity>
+
+        <View style={styles.timerCenter}>
+          <Text style={styles.timerValue}>{formatTime(secondsLeft)}</Text>
+          <Text style={styles.timerSuffix}>
+            {ringing ? 'ringing...' : secondsLeft === 0 ? 'done!' : `${customMinutes} min`}
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.timerAdjustBtn}
+          onPress={() => adjustMinutes(1)}
+          activeOpacity={0.75}
+        >
+          <Ionicons name="add" size={16} color={COLORS.white} />
+        </TouchableOpacity>
       </View>
 
       <View style={styles.timerButtonsRow}>
-        <TouchableOpacity
-          style={styles.timerPrimaryBtn}
-          onPress={() => setRunning((prev) => !prev)}
-        >
+        <TouchableOpacity style={styles.timerPrimaryBtn} onPress={handleToggleRun}>
           <Ionicons
-            name={running ? 'pause' : 'play'}
+            name={ringing ? 'volume-mute' : running ? 'pause' : 'play'}
             size={14}
-            color={COLORS.primary}
+            color={ringing ? COLORS.accent : COLORS.primary}
           />
-          <Text style={styles.timerPrimaryBtnText}>
-            {running ? 'Pause' : secondsLeft === 0 ? 'Done' : 'Start'}
+          <Text
+            style={[
+              styles.timerPrimaryBtnText,
+              ringing && { color: COLORS.accent },
+            ]}
+          >
+            {ringing ? 'Stop Alarm' : running ? 'Pause' : secondsLeft === 0 ? 'Restart' : 'Start'}
           </Text>
         </TouchableOpacity>
 
@@ -96,6 +251,9 @@ export default function RecipeDetailScreen({ route, navigation }) {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [activeStep, setActiveStep] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const [cooked, setCooked] = useState(false);
 
   const fetchDetail = async () => {
     try {
@@ -137,7 +295,7 @@ export default function RecipeDetailScreen({ route, navigation }) {
   };
 
   const toggleStep = (stepNumber) => {
-    setCheckedSteps((prev) => ({ ...prev, [stepNumber]: !prev[stepNumber] }));
+    setActiveStep((prev) => (prev === stepNumber ? null : stepNumber));
   };
 
   const formatQuantity = (qty) => {
@@ -174,41 +332,44 @@ export default function RecipeDetailScreen({ route, navigation }) {
     fat: 0,
   };
 
+  const missingIngredients = (recipe.ingredients || []).filter(
+    (ing) => !pantryIds.has(ing.ingredientId)
+  );
+
+  const handleCopyMissing = async () => {
+    if (missingIngredients.length === 0) return;
+    const lines = missingIngredients.map((ing) => {
+      const scaledQty = formatQuantity(ing.quantity * scale);
+      return `- ${scaledQty} ${ing.unitName} ${ing.ingredientName}`.trim();
+    });
+
+    const textToCopy = lines.join('\n');
+
+    await Clipboard.setStringAsync(textToCopy);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
-        {/* Hero Image + Overlay Controls */}
-        <View style={styles.heroContainer}>
-          {recipe.imageUrl ? (
-            <Image source={{ uri: recipe.imageUrl }} style={styles.heroImage} />
-          ) : (
-            <View style={[styles.heroImage, styles.heroPlaceholder]}>
-              <Ionicons name="restaurant-outline" size={48} color={COLORS.textSecondary} />
-            </View>
-          )}
+      {/* 1. Poza fixă în fundal */}
+      <View style={styles.heroContainer}>
+        {recipe.imageUrl ? (
+          <Image source={{ uri: recipe.imageUrl }} style={styles.heroImage} />
+        ) : (
+          <View style={[styles.heroImage, styles.heroPlaceholder]}>
+            <Ionicons name="restaurant-outline" size={48} color={COLORS.textSecondary} />
+          </View>
+        )}
+      </View>
 
-          <SafeAreaView style={styles.heroOverlay}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => navigation.goBack()}
-            >
-              <Ionicons name="chevron-back" size={22} color={COLORS.textPrimary} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.stayAwakePill}
-              onPress={() => setStayAwake((prev) => !prev)}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="sunny-outline" size={14} color={COLORS.white} />
-              <Text style={styles.stayAwakeText}>Screen Stay Awake</Text>
-              <View style={[styles.stayAwakeBadge, !stayAwake && styles.stayAwakeBadgeOff]}>
-                <Text style={styles.stayAwakeBadgeText}>{stayAwake ? 'ON' : 'OFF'}</Text>
-              </View>
-            </TouchableOpacity>
-          </SafeAreaView>
-        </View>
-
+      {/* 2. ScrollView-ul care alunecă peste poză */}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
         {/* Main Content Sheet */}
         <View style={styles.sheet}>
           <Text style={styles.eyebrow}>SIMMER RECIPE</Text>
@@ -284,7 +445,6 @@ export default function RecipeDetailScreen({ route, navigation }) {
             </View>
           </View>
 
-
           {/* Ingredients */}
           <Text style={styles.sectionTitle}>Ingredients</Text>
           <View style={styles.listContainer}>
@@ -308,56 +468,101 @@ export default function RecipeDetailScreen({ route, navigation }) {
                     {scaledQty} {ing.unitName} {ing.ingredientName}
                   </Text>
 
-                  <View
-                    style={[
-                      styles.pantryBadge,
-                      inPantry ? styles.pantryBadgeIn : styles.pantryBadgeMissing,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.pantryBadgeText,
-                        inPantry ? styles.pantryBadgeTextIn : styles.pantryBadgeTextMissing,
-                      ]}
-                    >
-                      {inPantry ? 'In Pantry' : 'Missing'}
-                    </Text>
-                  </View>
+                  {!inPantry && (
+                    <Ionicons
+                      name="cart-outline"
+                      size={18}
+                      color={COLORS.accent}
+                      style={{ marginLeft: 8 }}
+                    />
+                  )}
                 </TouchableOpacity>
               );
             })}
           </View>
 
-          <View style={styles.divider} />
+          {missingIngredients.length > 0 && (
+            <TouchableOpacity
+              style={[styles.copyButton, copied && styles.copyButtonActive]}
+              onPress={handleCopyMissing}
+              activeOpacity={0.75}
+            >
+              <Text style={[styles.copyButtonText, copied && styles.copyButtonTextActive]}>
+                {copied ? 'Copied!' : 'Copy missing ingredients'}
+              </Text>
+            </TouchableOpacity>
+          )}
 
           {/* Instructions */}
           <Text style={styles.sectionTitle}>Instructions</Text>
           <View style={styles.listContainer}>
             {(recipe.steps || []).map((step) => {
-              const isDone = !!checkedSteps[step.stepNumber];
+              const isActive = activeStep === step.stepNumber;
+              const detectedMinutes = extractMinutesFromText(step.instruction);
+
               return (
                 <View key={step.stepNumber} style={styles.stepBlock}>
                   <TouchableOpacity
-                    style={styles.checkRow}
-                    activeOpacity={0.7}
+                    activeOpacity={0.75}
                     onPress={() => toggleStep(step.stepNumber)}
                   >
-                    <View style={[styles.checkbox, isDone && styles.checkboxChecked]}>
-                      {isDone && <Ionicons name="checkmark" size={14} color={COLORS.white} />}
-                    </View>
-
-                    <Text style={[styles.stepText, isDone && styles.checkTextDone]}>
+                    <Text style={[styles.stepText, isActive && styles.stepTextActive]}>
                       {step.stepNumber}. {step.instruction}
                     </Text>
                   </TouchableOpacity>
 
-                  {step.timerMinutes > 0 && <StepTimer minutes={step.timerMinutes} />}
+                  {detectedMinutes && <StepTimer minutes={detectedMinutes} />}
                 </View>
               );
             })}
           </View>
+
+          {/* Mark as Cooked */}
+          <TouchableOpacity
+            style={[styles.cookedButton, cooked && styles.cookedButtonDone]}
+            onPress={() => setCooked((prev) => !prev)}
+            activeOpacity={0.8}
+          >
+            <View style={styles.cookedButtonMainRow}>
+              <Text style={[styles.cookedButtonText, cooked && styles.cookedButtonTextDone]}>
+                {cooked ? 'Cooked · Pantry Updated' : 'Done Cooking'}
+              </Text>
+            </View>
+
+            {!cooked && (
+              <Text style={styles.cookedButtonSubtext}>
+                Deduct ingredients from my pantry
+              </Text>
+            )}
+          </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* 3. Butoanele flotante mereu vizibile sus */}
+      <SafeAreaView
+        edges={['top']}
+        style={styles.heroOverlay}
+        pointerEvents="box-none"
+      >
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Ionicons name="chevron-back" size={22} color={COLORS.textPrimary} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.stayAwakePill}
+          onPress={() => setStayAwake((prev) => !prev)}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="sunny-outline" size={14} color={COLORS.white} />
+          <Text style={styles.stayAwakeText}>Screen Stay Awake</Text>
+          <View style={[styles.stayAwakeBadge, !stayAwake && styles.stayAwakeBadgeOff]}>
+            <Text style={styles.stayAwakeBadgeText}>{stayAwake ? 'ON' : 'OFF'}</Text>
+          </View>
+        </TouchableOpacity>
+      </SafeAreaView>
     </View>
   );
 }
@@ -390,8 +595,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   heroContainer: {
-    position: 'relative',
-    height: 250,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 280,
   },
   heroImage: {
     width: '100%',
@@ -402,15 +610,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingTop: 240,
+    flexGrow: 1,
+  },
   heroOverlay: {
     position: 'absolute',
-    top: 12,
+    top: 8,
     left: 16,
     right: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 28,
+    zIndex: 10,
   },
   backButton: {
     width: 38,
@@ -449,10 +664,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   sheet: {
+    flex: 1,
     backgroundColor: COLORS.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    marginTop: -24,
     paddingHorizontal: 20,
     paddingTop: 22,
     paddingBottom: 40,
@@ -611,26 +826,31 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
     color: COLORS.textSecondary,
   },
-  pantryBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  copyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 16,
+    marginBottom: 26,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
     borderRadius: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  pantryBadgeIn: {
-    backgroundColor: '#E6F0EA',
+  copyButtonActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
-  pantryBadgeMissing: {
-    backgroundColor: '#FBECE8',
-  },
-  pantryBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  pantryBadgeTextIn: {
+  copyButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
     color: COLORS.primary,
   },
-  pantryBadgeTextMissing: {
-    color: COLORS.accent,
+  copyButtonTextActive: {
+    color: COLORS.white,
   },
   divider: {
     height: 1,
@@ -641,10 +861,15 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stepText: {
-    flex: 1,
     fontSize: 15,
-    color: COLORS.textPrimary,
+    color: COLORS.textSecondary,
     lineHeight: 22,
+  },
+  stepTextActive: {
+    fontSize: 16.5,
+    fontWeight: '600',
+    color: COLORS.primary,
+    lineHeight: 24,
   },
   timerCard: {
     backgroundColor: COLORS.primary,
@@ -672,8 +897,20 @@ const styles = StyleSheet.create({
   },
   timerDisplayRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 14,
+  },
+  timerCenter: {
+    alignItems: 'center',
+  },
+  timerAdjustBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   timerPrefix: {
     fontSize: 14,
@@ -722,5 +959,41 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: COLORS.white,
+  },
+  timerCardRinging: {
+    backgroundColor: COLORS.accent,
+  },
+  cookedButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 28,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+  },
+  cookedButtonMainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cookedButtonDone: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  cookedButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.white,
+  },
+  cookedButtonTextDone: {
+    color: COLORS.primary,
+  },
+  cookedButtonSubtext: {
+    fontSize: 11.5,
+    color: COLORS.white,
+    opacity: 0.72,
+    marginTop: 3,
   },
 });

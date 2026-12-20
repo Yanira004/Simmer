@@ -1,5 +1,5 @@
 -- =============================================================================
--- Simmer Seed Script: 12 Varied Recipes with Ingredients & Cooking Steps
+-- Simmer Seed Script: 14 Varied Recipes with Ingredients & Cooking Steps
 -- =============================================================================
 -- Idempotent script safe to run multiple times without creating duplicates.
 -- Skips any recipe whose title already exists (case-insensitive) and only
@@ -13,6 +13,12 @@ BEGIN;
 -- 0. Ensure difficulty column exists & synchronize identity sequences
 -- -----------------------------------------------------------------------------
 ALTER TABLE recipes ADD COLUMN IF NOT EXISTS difficulty VARCHAR(20);
+
+SELECT setval(
+    pg_get_serial_sequence('ingredients', 'id'),
+    COALESCE((SELECT MAX(id) FROM ingredients), 1),
+    (SELECT COUNT(*) > 0 FROM ingredients)
+);
 
 SELECT setval(
     pg_get_serial_sequence('recipes', 'id'),
@@ -32,8 +38,29 @@ SELECT setval(
     (SELECT COUNT(*) > 0 FROM recipe_steps)
 );
 
+-- Ensure additional specialty ingredients exist (idempotent)
+INSERT INTO ingredients (name, calories, proteins, carbs, fat)
+SELECT v.name, v.calories, v.proteins, v.carbs, v.fat
+FROM (VALUES
+    ('Graham Crackers',    423.0,  6.9, 76.8, 10.1),
+    ('Vanilla Extract',    288.0,  0.1, 12.7,  0.1),
+    ('Jalapeño',            29.0,  0.9,  6.5,  0.4),
+    ('Cilantro',            23.0,  2.1,  3.7,  0.5),
+    ('Lime Juice',          25.0,  0.4,  8.4,  0.1)
+) AS v(name, calories, proteins, carbs, fat)
+WHERE NOT EXISTS (
+    SELECT 1 FROM ingredients i WHERE LOWER(i.name) = LOWER(v.name)
+);
+
+INSERT INTO ingredient_allergens (ingredient_id, allergen_id)
+SELECT i.id, a.id
+FROM ingredients i
+JOIN allergens   a ON LOWER(a.name) = 'gluten'
+WHERE LOWER(i.name) = 'graham crackers'
+ON CONFLICT (ingredient_id, allergen_id) DO NOTHING;
+
 -- -----------------------------------------------------------------------------
--- 1. Insert 12 Recipes (skip any recipe whose title already exists)
+-- 1. Insert 14 Recipes (skip any recipe whose title already exists)
 -- -----------------------------------------------------------------------------
 CREATE TEMP TABLE _seeded_recipes (
     id    BIGINT,
@@ -139,6 +166,22 @@ WITH inserted_recipes AS (
             'https://images.pexels.com/photos/34495400/pexels-photo-34495400.jpeg?auto=compress&cs=tinysrgb&w=800',
             '50 min',
             'Medium'
+        ),
+        (
+            'Classic Baked Cheesecake',
+            'Rich, velvety New York-style baked cheesecake with a buttery graham cracker crust and hints of pure vanilla.',
+            8,
+            'https://www.themealdb.com/images/media/meals/swttys1511385853.jpg',
+            '75 min',
+            'Hard'
+        ),
+        (
+            'Simmered Mexican Salsa',
+            'Vibrant, smoky red tomato salsa gently simmered with onion, garlic, jalapeño, fresh cilantro, and zesty lime juice.',
+            4,
+            'https://www.themealdb.com/images/media/meals/hkz4k71782590338.jpg',
+            '25 min',
+            'Easy'
         )
     ) AS v(title, description, servings, image_url, prep_time, difficulty)
     WHERE NOT EXISTS (
@@ -263,7 +306,26 @@ FROM (VALUES
     ('Cheesy Baked Potatoes',         'Butter',           'g',     20.0),
     ('Cheesy Baked Potatoes',         'Greek Yogurt',     'g',     60.0),
     ('Cheesy Baked Potatoes',         'Olive Oil',        'tbsp',   1.0),
-    ('Cheesy Baked Potatoes',         'Salt',             'tsp',    1.0)
+    ('Cheesy Baked Potatoes',         'Salt',             'tsp',    1.0),
+
+    -- 13. Classic Baked Cheesecake (7)
+    ('Classic Baked Cheesecake',      'Graham Crackers',  'g',    200.0),
+    ('Classic Baked Cheesecake',      'Butter',           'g',     80.0),
+    ('Classic Baked Cheesecake',      'Cream Cheese',     'g',    600.0),
+    ('Classic Baked Cheesecake',      'Sugar',            'g',    180.0),
+    ('Classic Baked Cheesecake',      'Eggs',             'pcs',    3.0),
+    ('Classic Baked Cheesecake',      'Heavy Cream',      'ml',   200.0),
+    ('Classic Baked Cheesecake',      'Vanilla Extract',  'tsp',    2.0),
+
+    -- 14. Simmered Mexican Salsa (8)
+    ('Simmered Mexican Salsa',        'Tomato',           'g',    500.0),
+    ('Simmered Mexican Salsa',        'Onion',            'g',    100.0),
+    ('Simmered Mexican Salsa',        'Garlic',           'g',     15.0),
+    ('Simmered Mexican Salsa',        'Jalapeño',         'g',     30.0),
+    ('Simmered Mexican Salsa',        'Cilantro',         'g',     20.0),
+    ('Simmered Mexican Salsa',        'Lime Juice',       'ml',    30.0),
+    ('Simmered Mexican Salsa',        'Olive Oil',        'tbsp',   1.0),
+    ('Simmered Mexican Salsa',        'Salt',             'tsp',    1.0)
 ) AS v(recipe_title, ingredient_name, unit_name, quantity)
 JOIN _seeded_recipes r ON LOWER(r.title) = LOWER(v.recipe_title)
 JOIN ingredients     i ON LOWER(i.name)  = LOWER(v.ingredient_name)
@@ -347,7 +409,20 @@ FROM (VALUES
     ('Cheesy Baked Potatoes', 2, 'Bake the potatoes directly on the oven rack until the skins are crisp and the insides are easily pierced with a fork.', 40),
     ('Cheesy Baked Potatoes', 3, 'Dice the bacon and fry in a skillet over medium heat until crispy, then transfer to paper towels to drain.', 6),
     ('Cheesy Baked Potatoes', 4, 'Split each baked potato lengthwise, fluff the insides with a fork, and stir in butter and grated cheddar cheese.', NULL),
-    ('Cheesy Baked Potatoes', 5, 'Return the potatoes to the warm oven briefly until the cheese melts, then top with crispy bacon and Greek yogurt.', 3)
+    ('Cheesy Baked Potatoes', 5, 'Return the potatoes to the warm oven briefly until the cheese melts, then top with crispy bacon and Greek yogurt.', 3),
+
+    -- 13. Classic Baked Cheesecake (5 steps)
+    ('Classic Baked Cheesecake', 1, 'Crush the graham crackers into fine crumbs, mix thoroughly with melted butter, and press firmly into the bottom of a lined springform pan.', NULL),
+    ('Classic Baked Cheesecake', 2, 'Bake the crust for 10 minutes until lightly golden, then remove from the oven and set aside.', 10),
+    ('Classic Baked Cheesecake', 3, 'Beat the softened cream cheese and sugar until completely smooth, then mix in the eggs, heavy cream, and vanilla extract just until combined.', NULL),
+    ('Classic Baked Cheesecake', 4, 'Pour the filling over the crust, smooth the top, and bake the cheesecake for 50 minutes until the edges are set and the center has a slight jiggle.', 50),
+    ('Classic Baked Cheesecake', 5, 'Turn off the oven, let the cheesecake cool gradually to room temperature, and refrigerate until thoroughly chilled before slicing.', NULL),
+
+    -- 14. Simmered Mexican Salsa (4 steps)
+    ('Simmered Mexican Salsa', 1, 'Roughly chop the tomatoes, onion, garlic, and seeded jalapeño, and finely chop the fresh cilantro.', NULL),
+    ('Simmered Mexican Salsa', 2, 'Pulse the tomatoes, onion, garlic, and jalapeño in a blender or food processor until coarsely blended to a chunky consistency.', NULL),
+    ('Simmered Mexican Salsa', 3, 'Heat the olive oil in a saucepan, pour in the blended salsa with salt, and simmer over low heat for 15 minutes until thickened.', 15),
+    ('Simmered Mexican Salsa', 4, 'Remove from heat, stir in the fresh cilantro and lime juice, adjust seasoning to taste, and serve warm or chilled.', NULL)
 ) AS v(recipe_title, step_number, instruction, timer_minutes)
 JOIN _seeded_recipes r ON LOWER(r.title) = LOWER(v.recipe_title);
 
