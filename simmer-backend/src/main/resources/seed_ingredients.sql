@@ -97,6 +97,8 @@ FROM (VALUES
     ('Mushroom',            22.0,  3.1,  3.3,  0.3),
     ('Ginger',              80.0,  1.8, 17.8,  0.8),
     ('Zucchini',            17.0,  1.2,  3.1,  0.3),
+    ('Jalapeño',            29.0,  0.9,  6.5,  0.4),
+    ('Cilantro',            23.0,  2.1,  3.7,  0.5),
 
     -- Pantry & Oils
     ('Olive Oil',          884.0,  0.0,  0.0, 100.0),
@@ -108,6 +110,9 @@ FROM (VALUES
     ('Sugar',              387.0,  0.0, 100.0, 0.0),
     ('Salt',                 0.0,  0.0,  0.0,  0.0),
     ('Black Pepper',       251.0, 10.4, 64.0,  3.3),
+    ('Graham Crackers',    423.0,  6.9, 76.8, 10.1),
+    ('Vanilla Extract',    288.0,  0.1, 12.7,  0.1),
+    ('Lime Juice',          25.0,  0.4,  8.4,  0.1),
 
     -- Legumes & Nuts
     ('Chickpeas',          364.0, 19.3, 60.7,  6.0),
@@ -150,6 +155,7 @@ FROM (VALUES
     ('Rolled Oats',       'Gluten'),
     ('Tortilla',          'Gluten'),
     ('Soy Sauce',         'Gluten'),
+    ('Graham Crackers',   'Gluten'),
 
     -- Fish
     ('Salmon',            'Fish'),
