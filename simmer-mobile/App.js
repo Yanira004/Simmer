@@ -2,13 +2,14 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable } from 'react-native';
 
 import PantryScreen from './screens/PantryScreen';
 import RecipesScreen from './screens/RecipesScreen';
 import RecipeDetailScreen from './screens/RecipeDetailScreen';
+import MyRecipes from './screens/MyRecipes'
 import { COLORS } from './constants/colors';
 
 const Tab = createBottomTabNavigator();
@@ -58,10 +59,14 @@ export default function App() {
           backBehavior="none"
           screenOptions={({ route }) => ({
             tabBarIcon: ({ focused, color, size }) => {
-              const iconName =
-                route.name === 'My Pantry'
-                  ? focused ? 'basket' : 'basket-outline'
-                  : focused ? 'book' : 'book-outline';
+              if( route.name === 'My Pantry'){
+                return <MaterialIcons name="food-bank" size={size + 2} color={color} /*style={{ opacity: focused ? 1 : 0.75 }}*/ />;
+              }
+              if( route.name === 'Recipes'){
+                const iconName = focused ? 'book' : 'book-outline';
+                return <Ionicons name={iconName} size={size} color={color} />;
+              }
+              const iconName = focused ? 'heart' : 'heart-outline';
               return <Ionicons name={iconName} size={size} color={color} />;
             },
             tabBarActiveTintColor: COLORS.primary,
@@ -79,7 +84,8 @@ export default function App() {
             component={RecipesStack}
             options={{ headerShown: false }}
           />
-        </Tab.Navigator>
+          <Tab.Screen name="Favorites" component={MyRecipes}/>
+        </Tab.Navigator> 
       </NavigationContainer>
     </>
   );
