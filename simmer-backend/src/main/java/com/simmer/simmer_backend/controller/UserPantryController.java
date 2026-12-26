@@ -1,5 +1,6 @@
 package com.simmer.simmer_backend.controller;
 
+import com.simmer.simmer_backend.dto.CookRecipeResponse;
 import com.simmer.simmer_backend.dto.PantryItemRequest;
 import com.simmer.simmer_backend.dto.PantryItemResponse;
 import com.simmer.simmer_backend.service.UserPantryService;
@@ -56,5 +57,18 @@ public class UserPantryController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/user/{userId}/cook/{recipeId}")
+    public ResponseEntity<?> cookRecipe(
+            @PathVariable Long userId,
+            @PathVariable Long recipeId,
+            @RequestParam(required = false) Integer servings) {
+        try {
+            CookRecipeResponse response = userPantryService.cookRecipe(userId, recipeId, servings);
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 }
