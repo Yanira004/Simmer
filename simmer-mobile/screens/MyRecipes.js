@@ -13,7 +13,7 @@ import {
   BackHandler,
 } from 'react-native';
 
-export default function MyRecipes(){
+export default function MyRecipe(){
     return(
         <Text>  Your favorite recipes will be here</Text>
     )

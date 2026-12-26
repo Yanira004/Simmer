@@ -8,6 +8,8 @@ import {
   ActivityIndicator,
   StyleSheet,
   Vibration,
+  Alert,
+  Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants/colors';
@@ -254,6 +256,8 @@ export default function RecipeDetailScreen({ route, navigation }) {
   const [activeStep, setActiveStep] = useState(null);
   const [copied, setCopied] = useState(false);
   const [cooked, setCooked] = useState(false);
+  const [cooking, setCooking] = useState(false);
+  const [cookSummary, setCookSummary] = useState(null);
 
   const fetchDetail = async () => {
     try {
@@ -350,6 +354,43 @@ export default function RecipeDetailScreen({ route, navigation }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleDoneCooking  = async () => {
+    if ( cooking || cooked ) return;
+
+    try{
+      setCooking(true);
+
+      const res  = await fetch(
+        `${API_URL}/pantry/user/${CURRENT_USER_ID}/cook/${recipeId}?servings=${servings}`,
+        { method : 'POST' }
+      );
+
+      if(!res.ok){
+        const errText = await res.text();
+        throw new Error(errText || `Server error: ${res.status}`);
+      }
+
+      const summary = await res.json();
+      setCooked(true);
+
+      const pantryRes = await fetch(`${API_URL}/pantry/user/${CURRENT_USER_ID}`);
+      if (pantryRes.ok) {
+        const pantryData = await pantryRes.json();
+        const ids = new Set(
+          pantryData.map((item) => item.ingredient?.id ?? item.ingredientId)
+        );
+        setPantryIds(ids);
+      }
+
+      setCookSummary(summary);
+    } catch (err) {
+      console.log('COOK RECIPE ERROR:', err);
+      Alert.alert('Error', 'Could not update your pantry. Please try again.');
+    } finally {
+      setCooking(false);
+    }
+  }
+
   return (
     <View style={styles.container}>
       {/* 1. Poza fixă în fundal */}
@@ -363,7 +404,6 @@ export default function RecipeDetailScreen({ route, navigation }) {
         )}
       </View>
 
-      {/* 2. ScrollView-ul care alunecă peste poză */}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -519,17 +559,26 @@ export default function RecipeDetailScreen({ route, navigation }) {
 
           {/* Mark as Cooked */}
           <TouchableOpacity
-            style={[styles.cookedButton, cooked && styles.cookedButtonDone]}
-            onPress={() => setCooked((prev) => !prev)}
+            style={[
+              styles.cookedButton,
+              cooked && styles.cookedButtonDone,
+              cooking && { opacity: 0.7 },
+            ]}
+            onPress={handleDoneCooking}
+            disabled={cooking || cooked}
             activeOpacity={0.8}
           >
             <View style={styles.cookedButtonMainRow}>
-              <Text style={[styles.cookedButtonText, cooked && styles.cookedButtonTextDone]}>
-                {cooked ? 'Cooked · Pantry Updated' : 'Done Cooking'}
-              </Text>
+              {cooking ? (
+                <ActivityIndicator size="small" color={COLORS.white} />
+              ) : (
+                <Text style={[styles.cookedButtonText, cooked && styles.cookedButtonTextDone]}>
+                  {cooked ? 'Cooked · Pantry Updated' : 'Done Cooking'}
+                </Text>
+              )}
             </View>
 
-            {!cooked && (
+            {!cooked && !cooking && (
               <Text style={styles.cookedButtonSubtext}>
                 Deduct ingredients from my pantry
               </Text>
@@ -562,6 +611,80 @@ export default function RecipeDetailScreen({ route, navigation }) {
             <Text style={styles.stayAwakeBadgeText}>{stayAwake ? 'ON' : 'OFF'}</Text>
           </View>
         </TouchableOpacity>
+
+        {/* Fereastra raport Done Cooking */}
+        <Modal
+        visible={cookSummary !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCookSummary(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconWrap}>
+              <Ionicons name="checkmark" size={28} color={COLORS.primary} />
+            </View>
+
+            <Text style={styles.modalEyebrow}>SIMMER PANTRY</Text>
+            <Text style={styles.modalTitle}>Pantry Updated</Text>
+
+            {cookSummary &&
+            !cookSummary.updatedItems?.length &&
+            !cookSummary.removedItems?.length &&
+            !cookSummary.unitMismatchItems?.length ? (
+              <Text style={styles.modalEmptyText}>
+                None of these ingredients were found in your pantry.
+              </Text>
+            ) : (
+              <View style={styles.modalSections}>
+                {cookSummary?.updatedItems?.length > 0 && (
+                  <View style={styles.modalSectionBox}>
+                    <View style={styles.modalSectionHeader}>
+                      <View style={[styles.modalDot, { backgroundColor: COLORS.primary }]} />
+                      <Text style={styles.modalSectionLabel}>UPDATED QUANTITIES</Text>
+                    </View>
+                    <Text style={styles.modalSectionItems}>
+                      {cookSummary.updatedItems.join(', ')}
+                    </Text>
+                  </View>
+                )}
+
+                {cookSummary?.removedItems?.length > 0 && (
+                  <View style={styles.modalSectionBox}>
+                    <View style={styles.modalSectionHeader}>
+                      <View style={[styles.modalDot, { backgroundColor: COLORS.accent }]} />
+                      <Text style={styles.modalSectionLabel}>USED UP & REMOVED</Text>
+                    </View>
+                    <Text style={styles.modalSectionItems}>
+                      {cookSummary.removedItems.join(', ')}
+                    </Text>
+                  </View>
+                )}
+
+                {cookSummary?.unitMismatchItems?.length > 0 && (
+                  <View style={styles.modalSectionBox}>
+                    <View style={styles.modalSectionHeader}>
+                      <View style={[styles.modalDot, { backgroundColor: COLORS.textSecondary }]} />
+                      <Text style={styles.modalSectionLabel}>DIFFERENT UNITS (SKIPPED)</Text>
+                    </View>
+                    <Text style={styles.modalSectionItems}>
+                      {cookSummary.unitMismatchItems.join(', ')}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={styles.modalButton}
+              onPress={() => setCookSummary(null)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.modalButtonText}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
       </SafeAreaView>
     </View>
   );
@@ -995,5 +1118,100 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     opacity: 0.72,
     marginTop: 3,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    width: '100%',
+    backgroundColor: COLORS.background,
+    borderRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 26,
+    paddingBottom: 22,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    elevation: 8,
+  },
+  modalIconWrap: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#E6F0EA',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  modalEyebrow: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: COLORS.primary,
+    marginBottom: 4,
+  },
+  modalTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    marginBottom: 16,
+  },
+  modalEmptyText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  modalSections: {
+    width: '100%',
+    gap: 10,
+    marginBottom: 20,
+  },
+  modalSectionBox: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  modalSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  modalDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  modalSectionLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    color: COLORS.textSecondary,
+  },
+  modalSectionItems: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    lineHeight: 20,
+  },
+  modalButton: {
+    width: '100%',
+    backgroundColor: COLORS.primary,
+    paddingVertical: 13,
+    borderRadius: 14,
+    alignItems: 'center',
+  },
+  modalButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.white,
   },
 });
